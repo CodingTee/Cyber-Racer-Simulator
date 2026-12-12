@@ -1,6 +1,6 @@
 # Experiment Log
 
-This document records the measurements behind the design choices in this project. It is written for maintainers and reviewers who want to know why the current settings look the way they do. Every entry follows the same structure: question, method, data, result, and status.
+This document records the measurements behind the design choices in this project. It is written for maintainers and reviewers who want to know why the current settings look the way they do. Every entry follows the same structure: question, scope, method, data, result, and status.
 
 Three status labels are used:
 
@@ -10,13 +10,17 @@ Three status labels are used:
 
 Two measurement conventions matter throughout this document. First, fitness is a training signal, not a ranking of model quality: it depends on a scoring formula and on where the car spawned. Model quality is measured instead by **held-out evaluation**, running a genome from a fixed set of start positions and counting how many of those starts complete at least one lap (the "served" count). Second, every comparison uses a fixed random seed and the same harness, so a difference can be attributed to the one variable that changed.
 
+**Scope of the measurements.** All four tracks share one NEAT configuration file, so the parameters are common in code. The evidence behind them is not common. Every tuning result in section 1 was measured on spline, and section 2 contains experiments specific to the figure eight. Ring and trioval have stored champions and validated start grids, but no independent parameter sweep. Each entry below carries a scope label stating where the result was actually measured. Applying a spline-derived setting to another track remains an assumption until it is measured on that track.
+
 ---
 
-## 1. Training recipe
+## 1. Training recipe (spline)
 
 ### 1.1 The 200-generation window
 
 **Question.** Is 100 generations enough to judge a training run?
+
+**Scope.** Spline only. The seeds, generation counts, and held-out starts below all come from spline runs.
 
 **Method.** Long runs with a fixed seed, sampled with a 20-start held-out evaluation at each checkpoint.
 
@@ -28,7 +32,9 @@ Two measurement conventions matter throughout this document. First, fitness is a
 
 ### 1.2 Baseline beats every tested parameter change
 
-**Question.** Can the default NEAT parameters be improved for this track set?
+**Question.** Can the default NEAT parameters be improved for the spline training task?
+
+**Scope.** Spline only. The variants were compared on the spline training task, not on all four tracks.
 
 **Method.** Four variants against the baseline, four seeds each, 200 generations, same harness, one parameter changed per variant.
 
@@ -51,6 +57,8 @@ Earlier 100-generation sweeps also tested max stagnation 40 (mean 0.90), max sta
 
 **Question.** If no configuration is better on average, is there any value in keeping several?
 
+**Scope.** Spline only. Which seeds win depends on that track's fitness landscape.
+
 **Method.** Four variants against the baseline, four seeds each, 200 generations, with a 20-start held-out evaluation at the end of each run.
 
 **Data.** Different configurations won on different seeds. The species-elitism variant produced the best model on seeds 12345 and 777 (3.54 and 3.50 laps, against 3.44 and 3.24 for the baseline) but failed completely on the other two. Seed 999 was rescued only by the baseline. Running the baseline together with that variant and keeping the better result gave a usable champion on 4 of 4 seeds, against 3 of 4 for the baseline alone.
@@ -64,6 +72,8 @@ An earlier 20-run sweep at 100 generations reported a 7 of 20 success rate and r
 ### 1.4 The spline progress term uses an absolute index
 
 **Question.** The spline track scores progress with the absolute path index rather than distance relative to the spawn point. This looks like a defect. Should progress be relative?
+
+**Scope.** Spline only, and specific to its progress formula.
 
 **Method.** Head-to-head A/B runs using runtime patching only, with the training source untouched. Four seeds, 100 generations, held-out evaluation. A capped relative variant was tested separately with the same harness.
 
@@ -79,6 +89,8 @@ The capped variant did produce the most robust single model in the project: 20 o
 
 **Question.** A model with the highest stored fitness can still be a poor driver. Why?
 
+**Scope.** Spline only. The stored genomes compared here are spline champions.
+
 **Method.** Held-out evaluation from a fixed set of start positions, first with 5 positions and then with 20.
 
 **Data.** In a 20-start comparison of stored models, the highest-fitness spline genome (fitness 21,916.6) served only 18 of 20 starts, with two blind spots where it died after 0.02 laps. A genome with lower fitness (17,142.6) served 19 of 20, and a third served 20 of 20 with a minimum of 3.46 laps. Five-point sampling happened to hit one of the blind spots and misclassified a strong model.
@@ -91,6 +103,8 @@ The capped variant did produce the most robust single model in the project: 20 o
 
 **Question.** Is there a 31st car that replays the all-time best genome?
 
+**Scope.** All tracks. This is shared training code; the measurements came from spline runs.
+
 **Method.** Instrumented real training runs over two generations.
 
 **Data.** The population is always 30 genomes. A green showcase car appears only when the session champion genome is no longer on the field, which happens when its species is removed by stagnation or when a same-score genome with a higher key takes its slot. The showcase car is excluded from the evaluation set, so it has no effect on fitness, speciation, or stored models.
@@ -102,6 +116,8 @@ The capped variant did produce the most robust single model in the project: 20 o
 ### 1.7 Mechanisms that were tested and removed
 
 Several mechanisms were implemented and measured, then removed because they did not help or made training worse. They are listed here so the same ground is not covered twice.
+
+**Scope.** Spline. The curriculum variants are spline-specific by design; the other two were measured on the same spline harness.
 
 - A stagnation watchdog that restarted the population after 30 generations without progress. It was removed. Automatic population restarts conflict with training that is meant to run once from zero.
 - Protected evolution hooks that capped the champion species' share of offspring and gave young species a grace period. They were removed after the baseline beat them.
@@ -117,6 +133,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 
 **Question.** Can the rule that kills reverse driving reject a normal U-turn?
 
+**Scope.** Figure eight only.
+
 **Method.** Scripted car following across eight start positions, plus a direct measurement of the car's turning radius on the 74-pixel-wide road.
 
 **Data.** Accumulated tangent projection over 40 pixels triggers elimination. The car's full-lock turning radius is 51 pixels, larger than the 37-pixel half width, so a U-turn cannot physically fit on the road. Reverse motion can only occur in the wide crossing area. Normal driving survived 5,400 frames with a maximum reverse projection of 3.4. Deliberate reverse driving was stopped within 10 frames.
@@ -128,6 +146,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 ### 2.2 Figure eight counts laps by gates, not by distance
 
 **Question.** How is a lap defined on a track that crosses itself?
+
+**Scope.** Figure eight only. The gate rule exists because that track crosses itself.
 
 **Method.** Event-sequence tests plus a headless race run with a trained model.
 
@@ -141,6 +161,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 
 **Question.** Does changing how a race counts laps affect how a model is trained?
 
+**Scope.** All tracks at the code level. The numeric example is from the figure eight.
+
 **Method.** Code path inspection plus a before-and-after regression run.
 
 **Data.** The lap counter used by the race and the HUD is read only by the game loop. Training evaluates genomes through the fitness function and never reads the lap counter. Changing the race rule left the fitness of a full honest lap unchanged at 27,302.7, and a five-generation training smoke test was bit-for-bit identical before and after.
@@ -152,6 +174,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 ### 2.4 The only real shortcut is corner cutting
 
 **Question.** Can a car gain by cutting across the crossing point of the figure eight?
+
+**Scope.** Figure eight only.
 
 **Method.** Geometric enumeration of 9,366 legal tangent lines, followed by a controller that drove the cut under collision physics and sensor noise.
 
@@ -165,6 +189,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 
 **Question.** Why does a population that is running full laps not discover the shortcut, and vice versa?
 
+**Scope.** Figure eight only.
+
 **Method.** Six seeds tracked for 150 generations, recording champion fitness, population mean, gate credits, and shortcut credits each generation.
 
 **Data.** Five of six seeds settled in the shortcut basin with a best fitness between 33.8k and 35.2k; one seed never learned to complete a loop. Switching between basins did occur, but only through a population collapse followed by an extinction reset, never by gradual mutation. A stable population kept its strategy. At the moment of a switch, full-lap fitness was around 10k to 15k, well below the shortcut basin's 34k, so selection pushed back toward the shortcut once it existed.
@@ -177,6 +203,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 
 **Question.** Can one shared start-grid function place 30 cars safely on all four tracks?
 
+**Scope.** All four tracks. Each grid was validated separately.
+
 **Method.** Static collision scan of every start slot, followed by a short real training run on each track.
 
 **Data.** The shared grid placed 15 of 31 start slots inside a wall on the trioval and 4 of 31 on the ring. Replacing it with lateral slot tables brought all four tracks to 0 of 31 collisions, including the showcase slot. The first two slots were kept pixel-identical to their old positions so player starts and race fairness did not change. The figure eight initially needed a different treatment because its start line sits on a mirror-symmetric section, and its grid now uses five lateral slots with all 30 cars on the line.
@@ -188,6 +216,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 ### 2.7 Lane offset compensation differs by track
 
 **Question.** Does the outside car start with a path-length advantage?
+
+**Scope.** All four tracks. The cancellation result is specific to the figure eight geometry.
 
 **Method.** Track-length integration over offset lanes and a local measurement over the first 300 pixels.
 
@@ -205,6 +235,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 
 **Question.** Does writing a checkpoint have any effect on evolution?
 
+**Scope.** All four tracks for the guard. The divergence traces were measured on spline.
+
 **Method.** Same script, same seed, no initial file, with the single variable being whether the model was written to disk. A follow-up probe separated in-memory serialization, genome-only writes, and full-config writes.
 
 **Data.** Two seeds diverged at generation 12 and finished in opposite states: 19,970.6 without writing versus 7,465.2 with writing for one seed, and the reverse for the other. Serializing to memory already caused divergence, while writing the genome alone did not; the effect came from serializing the config. The cause is a serialization hook in the NEAT library that advances a live node counter each time the config is pickled. The next structural mutation then received a different node identifier, shifting innovation numbering for the rest of the run.
@@ -216,6 +248,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 ### 3.2 NEAT elites are passed by reference
 
 **Question.** Is a copied elite really a copy?
+
+**Scope.** All tracks. This is library behaviour; the example snapshot is from a spline run.
 
 **Method.** Object identity checks during real reproduction.
 
@@ -229,6 +263,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 
 **Question.** Restoring from backup proved the archive clean. Why was the model still broken?
 
+**Scope.** All four tracks. The stored models from each track were checked.
+
 **Method.** Independent quality measurement alongside file hashes.
 
 **Data.** Three stored models had been overwritten by a diagnostic run that wrote to disk. The apparent backup had been taken after the overwrite, so its hashes matched the damaged files. Independent evaluation exposed the difference: the ring champion was a generation-one genome that survived 54 frames, against the archived generation-568 genome that ran the full 5,400 frames. Similar gaps appeared on the other two tracks.
@@ -240,6 +276,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 ### 3.4 A probe can be upstream of the event it is measuring
 
 **Question.** An instrumentation counter reported that population extinction never happened. Was that correct?
+
+**Scope.** All tracks. This is a library lifecycle issue; the measured reset rate came from spline runs.
 
 **Method.** Hooked the reproduction method directly and compared its call count with the earlier counter.
 
@@ -253,6 +291,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 
 **Question.** Why does the same configuration succeed on one occasion and fail on another?
 
+**Scope.** All tracks. The shared training loop has no seed; the lap figures are spline results.
+
 **Method.** Source search for seed initialization, plus repeated runs under explicit fixed seeds.
 
 **Data.** No seed is set in the game loop or training loop, so every launch draws a new one. Under fixed seeds, one configuration ranged from 3.55 laps to 0.07 laps across four seeds. Changing a single parameter could flip one seed from 3.55 to 0.05, so there is no intrinsically bad seed.
@@ -264,6 +304,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 ### 3.6 Never run multiple seeds in parallel against a shared checkpoint
 
 **Question.** Can several training runs share the same model file?
+
+**Scope.** All tracks. Any run that writes the same checkpoint is affected.
 
 **Method.** Controlled comparison of parallel and serial batches.
 
@@ -277,6 +319,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 
 **Question.** Why did a full evening of configuration comparisons lead to a set of conclusions that all turned out to be wrong?
 
+**Scope.** Spline in origin. The lesson applies whenever a test budget is shorter than the behaviour under study.
+
 **Method.** Post-hoc check of where the comparison cut-off sat relative to the behaviour being measured.
 
 **Data.** The training loop has no generation limit; the 100-generation cut-off existed only in the test harness. Breakthroughs occurred between generation 90 and 150, so the cut-off sat on the edge of the region under study.
@@ -288,6 +332,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 ### 3.8 Resources resolve from the module, not the working directory
 
 **Question.** Does launching the game from the repository root load the same assets as launching it from the source directory?
+
+**Scope.** All tracks. Asset resolution is repository-level.
 
 **Method.** Same-process A/B test: measure with the path resolver, then disable it and measure again.
 
@@ -301,6 +347,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 
 **Question.** How can a change that is supposed to alter nothing be shown to alter nothing?
 
+**Scope.** Repository-wide.
+
 **Method.** Different checks for different kinds of edit. For comment and docstring edits, compare the token stream with comments and strings removed, and compare abstract syntax trees after stripping docstrings. For dead-code deletion, archive the removed functions first, then run the sound generator before and after and compare MD5 hashes of every output file.
 
 **Data.** Token streams and stripped syntax trees matched across all source files after the comment pass. The five generated WAV files were byte-identical after two functions and a third helper were removed, reducing that file from 344 to 175 lines.
@@ -312,6 +360,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 ### 3.10 Text edits on CRLF files need a byte-level check
 
 **Question.** A patch tool reported success but the file was unchanged. Why?
+
+**Scope.** Repository-wide.
 
 **Method.** Byte inspection and a post-edit grep.
 
@@ -329,6 +379,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 
 **Question.** What audio does the game actually play?
 
+**Scope.** All tracks and game modes. Audio is shared across the game.
+
 **Method.** Source inspection and a scripted audio test covering countdown, race start, collision, and win states.
 
 **Data.** Five generated one-shots: ready, go, crash, engine start, and victory. There is no continuous driving sound. The countdown tones are 440 Hz and 880 Hz. The start sound lasts 1.10 seconds and fades out with a raised cosine over its final 0.45 seconds, reaching zero at the last sample. Victory is an ascending arpeggio of 0.95 seconds.
@@ -340,6 +392,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 ### 4.2 A collision takes over immediately
 
 **Question.** What happens if the player crashes while the start sound is still playing?
+
+**Scope.** All tracks and game modes.
 
 **Method.** Scripted state sequence with a dummy audio driver, checking which sound occupies each channel.
 
@@ -353,6 +407,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 
 **Question.** Why is the start sound not played when the GO text appears?
 
+**Scope.** All tracks and game modes.
+
 **Method.** Frame-by-frame state logging through countdown and into the race.
 
 **Data.** The GO text appears half a second before the race state begins. Triggering on the text overlapped the two sounds. The trigger was moved to the rising edge into the running state, and the audio update was moved after the countdown overlay so the state is final when the edge is tested.
@@ -365,6 +421,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 
 **Question.** Six versions of a driving sound were built. Why is there none in the final build?
 
+**Scope.** All tracks and game modes.
+
 **Method.** Iterative listening tests with spectrum measurements and a seam check for looped clips.
 
 **Data.** The variants covered a harmonic engine, a midrange engine, road noise, a layered sports-car sound, a synthesized tire sound, and two cuts from a reference recording. Each failed on timbre or on the loop seam. A recurring issue was energy below the response limit of small speakers: one version put 85 percent of its energy under 160 Hz and was inaudible.
@@ -376,6 +434,8 @@ Several mechanisms were implemented and measured, then removed because they did 
 ---
 
 ## 5. Reading the stored values
+
+**Scope.** All four tracks.
 
 Recorded fitness values in this project can be overwritten by a later GUI training run. Before quoting a number in documentation, load the current checkpoint in a clean process and read its actual fitness. Values quoted here are the measured results of the experiments described above, not a guarantee of the current on-disk file.
 
