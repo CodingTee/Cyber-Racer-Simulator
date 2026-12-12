@@ -157,6 +157,8 @@ on held-out starts rather than on its fitness number.
 
 ## Engineering notes
 
+The reasoning and measurements behind these choices are collected in [the experiment log](docs/EXPERIMENT_LOG.md).
+
 - **Sound is synthesised, not sampled.** `generate_sounds.py` builds every cue with the standard library
   (no numpy, no asset files). Seamless loops work by snapping every partial to a multiple of `1/duration`;
   the ignition sound winds down on a raised-cosine tail so it never clicks off.
